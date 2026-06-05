@@ -171,3 +171,32 @@ func DeleteHistoryLogs(c *gin.Context) {
 	})
 	return
 }
+
+func GetLogDetail(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "无效的日志ID"})
+		return
+	}
+	log, err := model.GetLogDetail(id)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "日志不存在"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": log})
+}
+
+func GetUserLogDetail(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"success": false, "message": "无效的日志ID"})
+		return
+	}
+	userId := c.GetInt("id")
+	log, err := model.GetLogDetailForUser(id, userId)
+	if err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"success": false, "message": "日志不存在"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"success": true, "data": log})
+}

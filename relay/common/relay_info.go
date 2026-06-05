@@ -179,6 +179,10 @@ type RelayInfo struct {
 
 	StreamStatus *StreamStatus
 
+	// CapturedRequestBody / CapturedResponseBody 用于记录 LLM 调用内容
+	CapturedRequestBody  string
+	CapturedResponseBody string
+
 	ThinkingContentInfo
 	TokenCountMeta
 	*ClaudeConvertInfo

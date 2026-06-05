@@ -53,6 +53,8 @@ type Log struct {
 	RequestId         string `json:"request_id,omitempty" gorm:"type:varchar(64);index:idx_logs_request_id;default:''"`
 	UpstreamRequestId string `json:"upstream_request_id,omitempty" gorm:"type:varchar(128);index:idx_logs_upstream_request_id;default:''"`
 	Other             string `json:"other"`
+	RequestBody       string `json:"request_body,omitempty" gorm:"type:longtext"`
+	ResponseBody      string `json:"response_body,omitempty" gorm:"type:longtext"`
 }
 
 // don't use iota, avoid change log type value
@@ -69,6 +71,8 @@ const (
 func formatUserLogs(logs []*Log, startIdx int) {
 	for i := range logs {
 		logs[i].ChannelName = ""
+		logs[i].RequestBody = ""
+		logs[i].ResponseBody = ""
 		var otherMap map[string]interface{}
 		otherMap, _ = common.StrToMap(logs[i].Other)
 		if otherMap != nil {
@@ -217,6 +221,8 @@ type RecordConsumeLogParams struct {
 	IsStream         bool                   `json:"is_stream"`
 	Group            string                 `json:"group"`
 	Other            map[string]interface{} `json:"other"`
+	RequestBody      string                 `json:"request_body,omitempty"`
+	ResponseBody     string                 `json:"response_body,omitempty"`
 }
 
 func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams) {
@@ -260,6 +266,8 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 		RequestId:         requestId,
 		UpstreamRequestId: upstreamRequestId,
 		Other:             otherStr,
+		RequestBody:       params.RequestBody,
+		ResponseBody:      params.ResponseBody,
 	}
 	err := LOG_DB.Create(log).Error
 	if err != nil {
@@ -354,7 +362,7 @@ func GetAllLogs(logType int, startTimestamp int64, endTimestamp int64, modelName
 	if err != nil {
 		return nil, 0, err
 	}
-	err = tx.Order("logs.created_at desc, logs.id desc").Limit(num).Offset(startIdx).Find(&logs).Error
+	err = tx.Omit("request_body", "response_body").Order("logs.created_at desc, logs.id desc").Limit(num).Offset(startIdx).Find(&logs).Error
 	if err != nil {
 		return nil, 0, err
 	}
@@ -438,7 +446,7 @@ func GetUserLogs(userId int, logType int, startTimestamp int64, endTimestamp int
 		common.SysError("failed to count user logs: " + err.Error())
 		return nil, 0, errors.New("查询日志失败")
 	}
-	err = tx.Order("logs.id desc").Limit(num).Offset(startIdx).Find(&logs).Error
+	err = tx.Omit("request_body", "response_body").Order("logs.id desc").Limit(num).Offset(startIdx).Find(&logs).Error
 	if err != nil {
 		common.SysError("failed to search user logs: " + err.Error())
 		return nil, 0, errors.New("查询日志失败")
@@ -552,4 +560,32 @@ func DeleteOldLog(ctx context.Context, targetTimestamp int64, limit int) (int64,
 	}
 
 	return total, nil
+}
+
+// GetLogDetail 管理员查询日志详情（含请求/响应内容）
+func GetLogDetail(logId int) (*Log, error) {
+	var log Log
+	err := LOG_DB.Where("id = ?", logId).First(&log).Error
+	if err != nil {
+		return nil, err
+	}
+	return &log, nil
+}
+
+// GetLogDetailForUser 普通用户查询自己的日志详情（含请求/响应内容）
+func GetLogDetailForUser(logId int, userId int) (*Log, error) {
+	var log Log
+	err := LOG_DB.Where("id = ? AND user_id = ?", logId, userId).First(&log).Error
+	if err != nil {
+		return nil, err
+	}
+	log.ChannelName = ""
+	var otherMap map[string]interface{}
+	otherMap, _ = common.StrToMap(log.Other)
+	if otherMap != nil {
+		delete(otherMap, "admin_info")
+		delete(otherMap, "stream_status")
+	}
+	log.Other = common.MapToJsonStr(otherMap)
+	return &log, nil
 }

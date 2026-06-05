@@ -114,6 +114,17 @@ var MemoryCacheEnabled bool
 
 var LogConsumeEnabled = true
 
+var LogContentEnabled = false // 是否记录 LLM 调用的请求/响应原始内容（仅限本地部署场景）
+var LogContentMaxLength = 0   // 记录内容最大字节数, 0=不限制, 建议设 4096~16384
+
+// TruncateContent 按 LogContentMaxLength 截断内容
+func TruncateContent(s string) string {
+	if LogContentMaxLength > 0 && len(s) > LogContentMaxLength {
+		return s[:LogContentMaxLength] + "...(truncated)"
+	}
+	return s
+}
+
 var TLSInsecureSkipVerify bool
 var InsecureTLSConfig = &tls.Config{InsecureSkipVerify: true}
 
